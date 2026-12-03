@@ -317,10 +317,10 @@ def main():
             if candidate.is_file():
                 local_config = candidate
         default_key = "custom" if args.config else "open-car"
-        default_name = "自訂車輛" if args.config else "Open Car"
+        default_name = "Custom Car" if args.config else "Open Car"
         options = [{"label": default_name, "path": f"/{default_key}/"}]
         if local_config is not None:
-            options.append({"label": "本地車輛", "path": "/local-car/"})
+            options.append({"label": "Local Car", "path": "/local-car/"})
 
         def publish_profile(key, profile_assets, scene, live):
             profile_assets["/scene.json"] = json_asset(scene | {"profile": f"/{key}/", "profiles": options})

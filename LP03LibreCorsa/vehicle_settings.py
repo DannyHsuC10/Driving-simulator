@@ -21,25 +21,25 @@ DRIVE_RESPONSE_DEFAULTS = {
 
 
 GROUPS = (
-    ("輸入反應時間（0 秒取消平滑）", (
-        ("throttle_response_s", "油門 (秒)", 0, None, 1, 1),
-        ("brake_response_s", "煞車 (秒)", 0, None, 1, 1),
-        ("steer_response_s", "轉向 (秒)", 0, None, 1, 1),
+    ("Input Response (0 s disables smoothing)", (
+        ("throttle_response_s", "Throttle (s)", 0, None, 1, 1),
+        ("brake_response_s", "Brake (s)", 0, None, 1, 1),
+        ("steer_response_s", "Steering (s)", 0, None, 1, 1),
     )),
-    ("輪胎", (
-        ("tire_pressure_kpa", "胎壓 (kPa)", 1, None, 1, 4),
-        ("static_camber_deg", "靜態外傾角 (°)", -20, 20, 1, 4),
+    ("Tires", (
+        ("tire_pressure_kpa", "Tire pressure (kPa)", 1, None, 1, 4),
+        ("static_camber_deg", "Static camber (°)", -20, 20, 1, 4),
     )),
-    ("動力與煞車", (
-        ("dc_voltage", "匯流排電壓 (V)", 1, None, 1, 1),
-        ("gear_ratio", "減速比", .01, None, 1, 1),
-        ("front_brake_bias", "前煞車比例 (%)", 0, 100, 100, 1),
-        ("max_pedal_force_n", "最大踏板力 (N)", 0, None, 1, 1),
+    ("Powertrain and Brakes", (
+        ("dc_voltage", "DC bus voltage (V)", 1, None, 1, 1),
+        ("gear_ratio", "Gear ratio", .01, None, 1, 1),
+        ("front_brake_bias", "Front brake bias (%)", 0, 100, 100, 1),
+        ("max_pedal_force_n", "Maximum pedal force (N)", 0, None, 1, 1),
     )),
-    ("駕駛輔助與空力", (
-        ("brake_abs.enabled", "ABS 防鎖死", None, None, 1, 0),
-        ("drive_tcs.enabled", "TCS 循跡控制", None, None, 1, 0),
-        ("aero.enabled", "空力", None, None, 1, 0),
+    ("Driver Aids and Aerodynamics", (
+        ("brake_abs.enabled", "Anti-lock braking (ABS)", None, None, 1, 0),
+        ("drive_tcs.enabled", "Traction control (TCS)", None, None, 1, 0),
+        ("aero.enabled", "Aerodynamics", None, None, 1, 0),
     )),
 )
 
@@ -63,7 +63,7 @@ def display_values(config):
 
 def patched_config(config, values):
     if not isinstance(values, dict) or values.keys() != display_values(config).keys():
-        raise ValueError("車輛設定欄位不完整。")
+        raise ValueError("Vehicle setup is missing required fields.")
     result = deepcopy(config)
     for _, items in GROUPS:
         for key, label, low, high, scale, count in items:
@@ -71,14 +71,14 @@ def patched_config(config, values):
             section, _, field = key.partition(".")
             if count == 0:
                 if type(value) is not bool:
-                    raise ValueError(f"{label}必須為開關。")
+                    raise ValueError(f"{label} must be on or off.")
                 result[section][field] = value
                 continue
             numbers = value if count == 4 else [value]
             if (not isinstance(numbers, list) or len(numbers) != count
                     or any(type(v) not in (int, float) or not isfinite(v) or v < low
                            or (high is not None and v > high) for v in numbers)):
-                raise ValueError(f"請檢查「{label}」的輸入範圍。")
+                raise ValueError(f"{label} is outside the allowed range.")
             result[key] = [v / scale for v in numbers] if count == 4 else value / scale
     return result
 

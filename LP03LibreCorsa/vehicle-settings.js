@@ -1,5 +1,11 @@
 const element = (id) => document.getElementById(id);
-const NOTE = '套用後會回到起點。';
+const NOTE = 'Applying changes returns the car to the start.';
+
+export function englishError(message, fallback) {
+  if (message && !/\p{Script=Han}/u.test(message)) return message;
+  if (message) console.error(message);
+  return fallback;
+}
 
 export function vehicleSetupPanel(groups, corners, send) {
   const toggle = element('vehicle-settings');
@@ -68,7 +74,7 @@ export function vehicleSetupPanel(groups, corners, send) {
     loading = true;
     ready = false;
     resume = false;
-    status.textContent = '讀取目前設定…';
+    status.textContent = 'Loading vehicle settings…';
     toggle.setAttribute('aria-expanded', 'true');
     dialog.showModal();
     updateButtons();
@@ -92,7 +98,7 @@ export function vehicleSetupPanel(groups, corners, send) {
       return [name, inputs.length === 1 ? read(inputs[0]) : inputs.map(read)];
     }));
     applying = true;
-    status.textContent = '正在套用設定…';
+    status.textContent = 'Applying changes…';
     updateButtons();
     send('apply_setup', values);
   };
@@ -109,7 +115,7 @@ export function vehicleSetupPanel(groups, corners, send) {
       if (command === 'open_setup') ready = !result.error;
       updateButtons();
       if (result.error) {
-        status.textContent = result.error;
+        status.textContent = englishError(result.error, 'Could not apply vehicle settings. Check the values and try again.');
         return;
       }
       for (const [name, inputs] of fields) {
@@ -128,7 +134,7 @@ export function vehicleSetupPanel(groups, corners, send) {
         status.textContent = NOTE;
       } else {
         resume = false;
-        status.textContent = '已套用，車輛已回到起點。';
+        status.textContent = 'Settings applied. The car is back at the start.';
       }
     },
   };

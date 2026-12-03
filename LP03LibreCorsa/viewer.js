@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { STLLoader } from 'three/addons/loaders/STLLoader.js';
 import { configureRenderer, createGoldenHourEnvironment } from './golden-hour.js';
-import { vehicleSetupPanel } from './vehicle-settings.js';
+import { englishError, vehicleSetupPanel } from './vehicle-settings.js';
 
 const element = (id) => document.getElementById(id);
 const degrees = THREE.MathUtils.degToRad;
@@ -188,7 +188,7 @@ function liveControls(settings, onState) {
   const gamepadStatus = element('gamepad-status');
   const browserPhysics = settings.physics === 'browser';
   const worker = new Worker(browserPhysics ? './pages-worker.js' : './live-transport.js', { type: 'module' });
-  if (browserPhysics) status.textContent = '載入物理引擎…';
+  if (browserPhysics) status.textContent = 'Loading the physics engine…';
   const keys = new Set();
   const bindings = {
     KeyW: 'w', KeyA: 'a', KeyS: 's', KeyD: 'd',
@@ -230,7 +230,8 @@ function liveControls(settings, onState) {
     running = false;
     button.disabled = reset.disabled = true;
     panel.setAvailable(false);
-    status.textContent = `${browserPhysics ? '物理引擎錯誤' : '連線中斷'} · ${message}`;
+    const detail = englishError(message, 'Reload the page to try again.');
+    status.textContent = `${browserPhysics ? 'Physics engine error' : 'Connection lost'} · ${detail}`;
   };
   worker.onerror = (event) => showError(event.message);
   worker.onmessage = ({ data: { state, connectionError, setup } }) => {
@@ -243,9 +244,10 @@ function liveControls(settings, onState) {
       button.disabled = state.occupied || Boolean(state.error);
       reset.disabled = state.occupied;
       panel.setAvailable(!state.occupied);
-      button.textContent = running ? '暫停試駕' : '開始試駕';
-      const message = state.occupied ? '另一個分頁正在控制'
-        : state.error || `${running ? '試駕中' : '暫停'} · ${state.frames.at(-1)[0].toFixed(1)} s`;
+      button.textContent = running ? 'Pause Driving' : 'Start Driving';
+      let message = `${running ? 'Driving' : 'Paused'} · ${state.frames.at(-1)[0].toFixed(1)} s`;
+      if (state.occupied) message = 'Another tab is controlling the car';
+      else if (state.error) message = englishError(state.error, 'The simulation stopped. Reset the car to try again.');
       if (status.textContent !== message) status.textContent = message;
       onState(state);
     } else {
@@ -259,8 +261,8 @@ function liveControls(settings, onState) {
     const pads = Array.from(navigator.getGamepads?.() ?? []).filter((pad) => pad?.connected);
     const standardPads = pads.filter((pad) => pad.mapping === 'standard');
     const pad = standardPads.find(({ id }) => /F310|046d.*c21d/i.test(id)) ?? standardPads[0];
-    const label = pad ? `手把已連線 · ${/F310|046d.*c21d/i.test(pad.id) ? 'Logitech F310' : pad.id}`
-      : pads.length ? '手把未辨識 · F310 請切到 X 模式' : '手把待連線 · 按一下手把按鈕';
+    const label = pad ? `Controller connected · ${/F310|046d.*c21d/i.test(pad.id) ? 'Logitech F310' : pad.id}`
+      : pads.length ? 'Unsupported controller. Use X mode for the F310.' : 'Press any controller button to connect';
     if (gamepadStatus.textContent !== label) gamepadStatus.textContent = label;
 
     let next = neutralGamepad;
@@ -317,7 +319,7 @@ async function main() {
   element('course').textContent = settings.label;
   const loads = settings.corners.map((corner) => {
     const load = document.createElement('output');
-    load.setAttribute('aria-label', `${corner} 輪荷`);
+    load.setAttribute('aria-label', `${corner} wheel load`);
     element('loads').append(load);
     return load;
   });
@@ -372,7 +374,7 @@ async function main() {
 
   function setPlaying(value) {
     playing = value;
-    play.textContent = playing ? '暫停' : '播放';
+    play.textContent = playing ? 'Pause' : 'Play';
     last = performance.now();
     dirty = true;
   }
@@ -406,7 +408,7 @@ async function main() {
   canvas.addEventListener('webglcontextlost', () => {
     renderer.setAnimationLoop(null);
     element('status').hidden = false;
-    element('status').textContent = '圖形裝置已中斷，請重新整理頁面。';
+    element('status').textContent = 'Graphics context lost. Reload the page.';
   });
   renderer.setAnimationLoop((now) => {
     if (live) {
@@ -439,6 +441,6 @@ async function main() {
 }
 
 main().catch((error) => {
-  element('status').textContent = `無法載入畫面：${error.message}`;
+  element('status').textContent = `Could not load the scene. ${englishError(error.message, 'Reload the page to try again.')}`;
   console.error(error);
 });

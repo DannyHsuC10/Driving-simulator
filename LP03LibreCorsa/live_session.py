@@ -85,11 +85,11 @@ class LiveSession:
                 or action not in (None, "start", "pause", "reset", "open_setup", "apply_setup")
                 or not isinstance(keys, list) or len(keys) > len(DRIVE_KEYS)
                 or any(not isinstance(key, str) or key not in DRIVE_KEYS for key in keys)):
-            raise ValueError("控制資料格式錯誤")
+            raise ValueError("Invalid control input.")
         if (not isinstance(gamepad, (list, tuple)) or len(gamepad) != 3
                 or any(type(value) not in (int, float) or not low <= value <= 1.
                        for value, low in zip(gamepad, (-1., 0., 0.)))):
-            raise ValueError("手把資料格式錯誤")
+            raise ValueError("Invalid controller input.")
         gamepad = tuple(gamepad)
         setup_result = None
         with self.lock:
@@ -121,7 +121,7 @@ class LiveSession:
                      str(self.loop.error) if self.loop.error else None, self.revision)
         result = self.snapshot(rows, state)
         if action in ("open_setup", "apply_setup"):
-            result["setup"] = setup_result if not occupied else {"error": "另一個分頁正在控制。"}
+            result["setup"] = setup_result if not occupied else {"error": "Another tab is controlling the car."}
         return result
 
     def edit_setup(self, action, values):
@@ -132,12 +132,12 @@ class LiveSession:
                 self.running = False
             return {"values": display_values(self.setup.config), "wasRunning": was_running}
         if self.running:
-            return {"error": "請暫停試駕後再套用。"}
+            return {"error": "Pause the drive before applying changes."}
         try:
             vehicle, updated = self.setup.build(values)
             drive = self.new_drive(vehicle, updated)
         except (ValueError, ArithmeticError, OSError, RuntimeError, TypeError) as error:
-            return {"error": f"無法套用車輛設定。{error}"}
+            return {"error": f"Could not apply vehicle settings. {error}"}
         self.loop.close()
         self.loop = self.loop_factory(drive)
         self.vehicle = vehicle

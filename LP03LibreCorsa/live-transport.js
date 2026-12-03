@@ -19,7 +19,7 @@ snapshots.onerror = () => {
   keys = [];
   gamepad = neutralGamepad;
   commands.push({ name: 'pause' });
-  self.postMessage({ connectionError: '等待物理更新' });
+  self.postMessage({ connectionError: 'Waiting for physics updates' });
 };
 
 self.onmessage = ({ data }) => {
@@ -56,7 +56,7 @@ async function poll() {
     gamepad = neutralGamepad;
     for (const pending of [command, ...commands]) {
       if (pending?.name === 'open_setup' || pending?.name === 'apply_setup') {
-        self.postMessage({ setup: { command: pending.name, result: { error: '車輛設定連線中斷，請重新開啟設定。' } } });
+        self.postMessage({ setup: { command: pending.name, result: { error: 'Connection lost. Reopen Vehicle Setup to try again.' } } });
       }
     }
     commands.splice(0, commands.length, { name: 'pause' });

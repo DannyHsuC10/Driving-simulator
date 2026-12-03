@@ -4,16 +4,16 @@
 
 ## GitHub Pages 試駕
 
-開啟 [LP03 Open Car 線上試駕](https://dannyhsuc10.github.io/Driving-simulator/) 即可看到車輛和賽道。物理引擎載入後，按「開始試駕」，用 WASD、方向鍵或標準映射手把駕駛。支援重置、切換鏡頭和調整車輛設定。
+開啟 [LP03 Open Car 線上試駕](https://dannyhsuc10.github.io/Driving-simulator/) 即可看到車輛和賽道。物理引擎載入後，按**Start Driving**，用 WASD、方向鍵或標準映射手把駕駛。支援重置、切換鏡頭和調整車輛設定。
 
 線上版使用 WebGL 2 繪圖，並透過 Pyodide 在每個瀏覽器分頁內執行相同的 14 DOF 求解器。GitHub Actions 會將 Open Car 試駕版建置到 GitHub Pages。
 
 ## 在 Windows 啟動
 
-- **回放**：雙擊 `Start-Replay.bat`，在瀏覽器按「播放」，也可拖曳時間軸或切換鏡頭。預設顯示一圈由程式產生的示範遙測。
-- **即時試駕**：雙擊 `Start-Live.bat`，按「開始試駕」，用 WASD 或方向鍵駕駛。車速、油煞與四輪輪荷都讀自 Python 模擬。「重置」回到起點。切換視窗或遺失瀏覽器連線會暫停試駕。
-- **Logitech F310**：把手把底部開關撥到 `X`（XInput），插上 USB，在 Chrome 或 Edge 打開即時試駕頁面。先按一下手把上的按鈕，看到「手把已連線」後再點「開始試駕」。左搖桿左右轉向，RT 控制油門，LT 控制煞車。拔除手把會釋放手把輸入，仍可用鍵盤操控。
-- **車輛設定**：即時試駕時點左上方的齒輪，右側會展開設定。可調四輪胎壓與靜態外傾角、電壓、減速比、煞車比例、踏板力，以及 ABS、TCS 和空力。開啟時會暫停，未套用就收起會繼續原本的試駕。按「套用並重置」會更新求解器並回到起點，設定保留到本次伺服器關閉。
+- **回放**：雙擊 `Start-Replay.bat`，在瀏覽器按**Play**，也可拖曳時間軸或切換鏡頭。預設顯示一圈由程式產生的示範遙測。
+- **即時試駕**：雙擊 `Start-Live.bat`，按**Start Driving**，用 WASD 或方向鍵駕駛。車速、油煞與四輪輪荷都讀自 Python 模擬。**Reset**回到起點。切換視窗或遺失瀏覽器連線會暫停試駕。
+- **Logitech F310**：把手把底部開關撥到 `X`（XInput），插上 USB，在 Chrome 或 Edge 打開即時試駕頁面。先按一下手把上的按鈕，看到**Controller connected**後再點**Start Driving**。左搖桿左右轉向，RT 控制油門，LT 控制煞車。拔除手把會釋放手把輸入，仍可用鍵盤操控。
+- **車輛設定**：即時試駕時點左上方的齒輪，右側會展開設定。可調四輪胎壓與靜態外傾角、電壓、減速比、煞車比例、踏板力，以及 ABS、TCS 和空力。開啟時會暫停，未套用就收起會繼續原本的試駕。按**Apply and Reset**會更新求解器並回到起點，設定保留到本次伺服器關閉。
 - **輸入反應時間**：車輛設定可分別調整油門、煞車、轉向，預設依序為 0.40、0.30、0.40 秒，代表輸入從零變到滿量程的時間。設為 0 秒會取消該項的平滑，讓鍵盤或手把的目標值在下一次物理更新生效。
 
 需要支援 WebGL 2 的瀏覽器、Python 3.10 以上、NumPy 和 openpyxl。啟動器也支援已安裝的 Codex Python。第一次啟動會從 npm 取得固定版本的 Three.js，驗證 SHA-256 後存入本資料夾的 `.cache`。回放與試駕各自監聽本機的 8765 與 8766 埠。可用 Ctrl+C 關閉啟動視窗中的伺服器。
@@ -28,7 +28,7 @@ py -3 -B LP03LibreCorsa/serve.py --live
 
 ### 車輛參數與本機資料
 
-即時試駕與回放都預設使用 [`open_car/vehicle.json`](open_car/vehicle.json) 的公開簡化車輛，搭配 [`open_car/stl/`](open_car/stl/) 內的 LP03 車身與四輪原始幾何，以及 [`fsae_A_2025.csv`](open_car/fsae_A_2025.csv) 賽道。懸吊、MF6.1 輪胎與固定 CL／CD 空力使用公開設定，四輪預設胎壓為 55 kPa。馬達直接讀取公開的 [`motor_speed_vs_torque.xlsx`](open_car/motor_speed_vs_torque.xlsx)，首張工作表的 `speed` 和 `torque` 分別為 RPM 和馬達軸端 N·m。在頁首選擇 **本地車輛** 時才會載入本地資料。若本地車輛無法載入，頁面會返回 **Open Car** 並收起本地車輛選項。`--demo` 可直接以公開版啟動並隱藏本地車輛選項。
+即時試駕與回放都預設使用 [`open_car/vehicle.json`](open_car/vehicle.json) 的公開簡化車輛，搭配 [`open_car/stl/`](open_car/stl/) 內的 LP03 車身與四輪原始幾何，以及 [`fsae_A_2025.csv`](open_car/fsae_A_2025.csv) 賽道。懸吊、MF6.1 輪胎與固定 CL／CD 空力使用公開設定，四輪預設胎壓為 55 kPa。馬達直接讀取公開的 [`motor_speed_vs_torque.xlsx`](open_car/motor_speed_vs_torque.xlsx)，首張工作表的 `speed` 和 `torque` 分別為 RPM 和馬達軸端 N·m。在頁首選擇 **Local Car** 時才會載入本地資料。若本地車輛無法載入，頁面會返回 **Open Car** 並收起本地車輛選項。`--demo` 可直接以公開版啟動並隱藏本地車輛選項。
 
 本地車輛優先讀取 `local_car/vehicle.json`，其次使用同一專案內的 14 DOF 桌面工作台設定。個人設定、模型和遙測可放在 `local_car/` 或 `open_car/local/`，兩個資料夾都由 Git 忽略。從專案根目錄可這樣啟動另一份自訂車輛設定：
 
