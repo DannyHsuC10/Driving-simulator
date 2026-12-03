@@ -1,0 +1,105 @@
+"""Editable browser setup fields backed by the desktop vehicle loader."""
+
+from copy import deepcopy
+import json
+from math import isfinite
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from Vehicle14DOFLab.aero_setup import aero_settings
+from Vehicle14DOFLab.manual_drive import BRAKE_RESPONSE_S, STEER_RESPONSE_S, THROTTLE_RESPONSE_S
+from Vehicle14DOFLab.model import Vehicle14DOF, slip_control_settings
+from Vehicle14DOFLab.resources import source_path
+from live_tires import LiveTires
+
+
+DRIVE_RESPONSE_DEFAULTS = {
+    "throttle_response_s": THROTTLE_RESPONSE_S,
+    "brake_response_s": BRAKE_RESPONSE_S,
+    "steer_response_s": STEER_RESPONSE_S,
+}
+
+
+GROUPS = (
+    ("輸入反應時間（0 秒取消平滑）", (
+        ("throttle_response_s", "油門 (秒)", 0, None, 1, 1),
+        ("brake_response_s", "煞車 (秒)", 0, None, 1, 1),
+        ("steer_response_s", "轉向 (秒)", 0, None, 1, 1),
+    )),
+    ("輪胎", (
+        ("tire_pressure_kpa", "胎壓 (kPa)", 1, None, 1, 4),
+        ("static_camber_deg", "靜態外傾角 (°)", -20, 20, 1, 4),
+    )),
+    ("動力與煞車", (
+        ("dc_voltage", "匯流排電壓 (V)", 1, None, 1, 1),
+        ("gear_ratio", "減速比", .01, None, 1, 1),
+        ("front_brake_bias", "前煞車比例 (%)", 0, 100, 100, 1),
+        ("max_pedal_force_n", "最大踏板力 (N)", 0, None, 1, 1),
+    )),
+    ("駕駛輔助與空力", (
+        ("brake_abs.enabled", "ABS 防鎖死", None, None, 1, 0),
+        ("drive_tcs.enabled", "TCS 循跡控制", None, None, 1, 0),
+        ("aero.enabled", "空力", None, None, 1, 0),
+    )),
+)
+
+
+def fields():
+    return [{"title": title, "fields": [
+        dict(id=key, label=label, min=low, max=high, count=count)
+        for key, label, low, high, _, count in items]}
+        for title, items in GROUPS]
+
+
+def display_values(config):
+    values = {}
+    for _, items in GROUPS:
+        for key, _, _, _, scale, count in items:
+            section, _, field = key.partition(".")
+            value = config[section][field] if field else config[section]
+            values[key] = [v * scale for v in value] if count == 4 else value if count == 0 else value * scale
+    return values
+
+
+def patched_config(config, values):
+    if not isinstance(values, dict) or values.keys() != display_values(config).keys():
+        raise ValueError("車輛設定欄位不完整。")
+    result = deepcopy(config)
+    for _, items in GROUPS:
+        for key, label, low, high, scale, count in items:
+            value = values[key]
+            section, _, field = key.partition(".")
+            if count == 0:
+                if type(value) is not bool:
+                    raise ValueError(f"{label}必須為開關。")
+                result[section][field] = value
+                continue
+            numbers = value if count == 4 else [value]
+            if (not isinstance(numbers, list) or len(numbers) != count
+                    or any(type(v) not in (int, float) or not isfinite(v) or v < low
+                           or (high is not None and v > high) for v in numbers)):
+                raise ValueError(f"請檢查「{label}」的輸入範圍。")
+            result[key] = [v / scale for v in numbers] if count == 4 else value / scale
+    return result
+
+
+class VehicleSetup:
+    def __init__(self, path):
+        self.config = json.loads(path.read_text(encoding="utf-8-sig"))
+        for key, default in DRIVE_RESPONSE_DEFAULTS.items():
+            self.config.setdefault(key, default)
+        self.config["aero"] = aero_settings(self.config, path.parent)
+        self.config.pop("aero_file", None)
+        for key in ("suspension_project", "tire_file", "motor_envelope"):
+            self.config[key] = str(source_path(path.parent, self.config[key]))
+        for key in ("brake_abs", "drive_tcs"):
+            self.config[key] = slip_control_settings(self.config, key)
+
+    def build(self, values):
+        updated = patched_config(self.config, values)
+        with TemporaryDirectory(prefix="lp03-setup-") as folder:
+            path = Path(folder) / "vehicle.json"
+            path.write_text(json.dumps(updated, allow_nan=False), encoding="utf-8")
+            vehicle = Vehicle14DOF(path)
+        vehicle.tires = LiveTires(vehicle.tires)
+        return vehicle, updated

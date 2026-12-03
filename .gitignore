@@ -221,3 +221,9 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Local vehicle models and calibration files
+*.[tT][iI][rR]
+*.[sS][tT][lL]
+*.[mM][fF]61
+!/LP03LibreCorsa/open_car/demo_tire.mf61

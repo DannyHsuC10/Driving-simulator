@@ -1,0 +1,9 @@
+.cache/
+/local_car/
+/replay-preview.png
+/open_car/*
+!/open_car/vehicle.json
+!/open_car/suspension.json
+!/open_car/demo_tire.mf61
+!/open_car/motor.csv
+!/open_car/demo_track.csv

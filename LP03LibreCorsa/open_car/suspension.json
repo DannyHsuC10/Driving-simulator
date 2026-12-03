@@ -1,0 +1,273 @@
+{
+  "application": "SuspensionSetupLab",
+  "schema_version": 1,
+  "name": "Public demo suspension",
+  "model": "rigid",
+  "notes": [],
+  "model_sources": {
+    "quarter": "FL",
+    "half_lr": "front",
+    "half_fr": "left"
+  },
+  "aero": {
+    "enabled": false,
+    "reference_speed_kmh": 100.0,
+    "reference_force_n": 500.0
+  },
+  "vehicle": {
+    "m": 410,
+    "lf": 0.86,
+    "lr": 0.94,
+    "tf": 1.4,
+    "tr": 1.4,
+    "h_cg": 0.37,
+    "Ixx": 45,
+    "Iyy": 140,
+    "body_twist_k": 150000,
+    "body_twist_c": 250,
+    "h_rc_f": 0.045,
+    "h_rc_r": 0.05,
+    "dive_front": 0,
+    "lift_rear": 0,
+    "lift_front": 0,
+    "squat_rear": 0
+  },
+  "tires": {
+    "FL": {
+      "mu": 16,
+      "k": 110,
+      "c": 220,
+      "radius": 0.24
+    },
+    "FR": {
+      "mu": 16,
+      "k": 110,
+      "c": 220,
+      "radius": 0.24
+    },
+    "RL": {
+      "mu": 16,
+      "k": 110,
+      "c": 220,
+      "radius": 0.24
+    },
+    "RR": {
+      "mu": 16,
+      "k": 110,
+      "c": 220,
+      "radius": 0.24
+    }
+  },
+  "channels": {
+    "heave_f": {
+      "enabled": true,
+      "spring_kind": "single",
+      "spring": [
+        [
+          0,
+          50.0
+        ]
+      ],
+      "damper_kind": "stages",
+      "compression": [
+        [
+          0,
+          4800
+        ]
+      ],
+      "rebound": [
+        [
+          0,
+          4800
+        ]
+      ],
+      "mr": [
+        [
+          0,
+          1.0
+        ]
+      ],
+      "installed_mm": 0.0,
+      "main_rate": 50.0,
+      "tender_rate": 25.0,
+      "tender_after_static_mm": 6.449999999999999,
+      "jounce_mm": 50.0,
+      "jounce_rate": 0.0,
+      "rebound_mm": 50.0,
+      "rebound_rate": 0.0,
+      "limit_rate_mode": "total"
+    },
+    "heave_r": {
+      "enabled": true,
+      "spring_kind": "single",
+      "spring": [
+        [
+          0,
+          46.0
+        ]
+      ],
+      "damper_kind": "stages",
+      "compression": [
+        [
+          0,
+          4400
+        ]
+      ],
+      "rebound": [
+        [
+          0,
+          4400
+        ]
+      ],
+      "mr": [
+        [
+          0,
+          1.0
+        ]
+      ],
+      "installed_mm": 0.0,
+      "main_rate": 46.0,
+      "tender_rate": 25.0,
+      "tender_after_static_mm": 6.63695652173913,
+      "jounce_mm": 50.0,
+      "jounce_rate": 0.0,
+      "rebound_mm": 50.0,
+      "rebound_rate": 0.0,
+      "limit_rate_mode": "total"
+    },
+    "roll_f": {
+      "enabled": true,
+      "spring_kind": "single",
+      "spring": [
+        [
+          0,
+          36.0
+        ]
+      ],
+      "damper_kind": "stages",
+      "compression": [
+        [
+          0,
+          3200
+        ]
+      ],
+      "rebound": [
+        [
+          0,
+          3200
+        ]
+      ],
+      "mr": [
+        [
+          0,
+          1.0
+        ]
+      ],
+      "installed_mm": 0.0,
+      "main_rate": 36.0,
+      "tender_rate": 25.0,
+      "tender_after_static_mm": 7.2861111111111105,
+      "jounce_mm": 50.0,
+      "jounce_rate": 0.0,
+      "rebound_mm": 50.0,
+      "rebound_rate": 0.0,
+      "limit_rate_mode": "total"
+    },
+    "roll_r": {
+      "enabled": true,
+      "spring_kind": "single",
+      "spring": [
+        [
+          0,
+          30.0
+        ]
+      ],
+      "damper_kind": "stages",
+      "compression": [
+        [
+          0,
+          2900
+        ]
+      ],
+      "rebound": [
+        [
+          0,
+          2900
+        ]
+      ],
+      "mr": [
+        [
+          0,
+          1.0
+        ]
+      ],
+      "installed_mm": 0.0,
+      "main_rate": 30.0,
+      "tender_rate": 25.0,
+      "tender_after_static_mm": 7.883333333333334,
+      "jounce_mm": 50.0,
+      "jounce_rate": 0.0,
+      "rebound_mm": 50.0,
+      "rebound_rate": 0.0,
+      "limit_rate_mode": "total"
+    },
+    "warp": {
+      "enabled": false,
+      "spring_kind": "single",
+      "spring": [
+        [
+          0,
+          0.0
+        ]
+      ],
+      "damper_kind": "stages",
+      "compression": [
+        [
+          0,
+          0
+        ]
+      ],
+      "rebound": [
+        [
+          0,
+          0
+        ]
+      ],
+      "mr": [
+        [
+          0,
+          1.0
+        ]
+      ],
+      "installed_mm": 0.0,
+      "main_rate": 0.0,
+      "tender_rate": 25.0,
+      "tender_after_static_mm": 4.3,
+      "jounce_mm": 50.0,
+      "jounce_rate": 0.0,
+      "rebound_mm": 50.0,
+      "rebound_rate": 0.0,
+      "limit_rate_mode": "total"
+    }
+  },
+  "case": {
+    "scenario": "bump",
+    "target": "FL",
+    "duration": 2.0,
+    "dt": 0.002,
+    "start": 0.5,
+    "height": 15.0,
+    "period": 0.12,
+    "speed": 12.0,
+    "ax": -5.0,
+    "ay": 5.0,
+    "ramp": 0.2,
+    "rear_delay": false,
+    "recording": [],
+    "recording_name": "",
+    "seed": 0,
+    "random_interval": 0.02,
+    "iso_lateral": false,
+    "tire_road_filter": false
+  }
+}
