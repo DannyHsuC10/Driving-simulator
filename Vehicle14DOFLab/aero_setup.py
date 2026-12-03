@@ -4,8 +4,6 @@ from dataclasses import dataclass
 from functools import lru_cache
 import math
 
-import numpy as np
-
 from ._vendor.lapsim.aero import ModalAeroModel, QuadraticAeroModel, read_aero_coefficients
 
 from .resources import INPUT_DATA, source_path
@@ -28,13 +26,10 @@ def aero_settings(config, folder):
     mode = raw.get("model", "quadratic" if "aero" in config or source else "modal")
     if mode not in ("modal", "quadratic") or type(raw.get("enabled", True)) is not bool:
         raise ValueError("Aero model must be modal or quadratic, with a boolean enabled setting")
-    quadratic = QuadraticAeroModel.coefficient_defaults | source
-    base = modal_defaults() if mode == "modal" else QuadraticAeroModel.coefficient_defaults
-    area = quadratic["rho"] * quadratic["area"] * .5 * 20.**2
+    base = (modal_defaults() if mode == "modal" else
+            QuadraticAeroModel.coefficient_defaults | {"CL0": -2.4, "CD0": 1.8})
     return {
-        "model": mode, "enabled": raw.get("enabled", True), "reference_speed_kmh": 72.,
-        "reference_downforce_n": -area * quadratic.get("CL0", -2.4),
-        "reference_drag_n": area * quadratic.get("CD0", 1.8), **raw,
+        "model": mode, "enabled": True, **raw,
         "coefficients": base | source | raw.get("coefficients", {}),
     }
 
@@ -68,28 +63,40 @@ class VehicleAero:
         self.enabled = settings["enabled"]
         self.cg_height = cg_height
         self.axle_midpoint = (front - rear) / 2.
+        coefficients = settings["coefficients"]
         if self.mode == "modal":
-            coefficients = settings["coefficients"]
             if any(type(v) not in (int, float) or not math.isfinite(v) for v in coefficients.values()):
                 raise ValueError("Modal aero coefficients must be finite numbers")
             if coefficients["rho"] <= 0. or coefficients["area"] <= 0. or not 0 <= coefficients["front_balance"] <= 1:
                 raise ValueError("Aero density and area must be positive and front balance must be 0–1")
             self.modal = ModalAeroModel.from_coefficients(coefficients, wheelbase=front + rear, track=track)
         else:
-            speed = float(settings["reference_speed_kmh"]) / 3.6
-            forces = [float(settings[name]) for name in ("reference_downforce_n", "reference_drag_n")]
-            if not np.isfinite([speed, *forces]).all() or speed <= 0. or min(forces) < 0.:
-                raise ValueError("Quadratic aero requires positive reference speed and nonnegative forces")
-            self.downforce_factor, self.drag_factor = (force / speed**2 for force in forces)
+            rho, area, self.cl, self.cd = (coefficients[key] for key in ("rho", "area", "CL0", "CD0"))
+            if not all(type(value) in (int, float) and math.isfinite(value)
+                       for value in (rho, area, self.cl, self.cd)) or min(rho, area) <= 0. or self.cd < 0.:
+                raise ValueError("Quadratic aero requires positive density and area, finite CL and nonnegative CD")
+            self.dynamic_pressure_area_factor = .5 * rho * area
+            reference_forces = {name: float(settings[name]) for name in ("reference_downforce_n", "reference_drag_n")
+                                if name in settings}
+            if reference_forces or "reference_speed_kmh" in settings:
+                speed = float(settings.get("reference_speed_kmh", 72.)) / 3.6
+                if (not math.isfinite(speed) or speed <= 0. or
+                        any(not math.isfinite(force) or force < 0. for force in reference_forces.values())):
+                    raise ValueError("Quadratic aero requires positive reference speed and nonnegative forces")
+                pressure_area = self.dynamic_pressure_area_factor * speed**2
+                default_pressure_area = self.dynamic_pressure_area_factor * 20.**2
+                self.cl = -reference_forces.get("reference_downforce_n", -self.cl * default_pressure_area) / pressure_area
+                self.cd = reference_forces.get("reference_drag_n", self.cd * default_pressure_area) / pressure_area
 
     def loads(self, u, v, heave, roll, pitch):
         speed = math.hypot(u, v)
         if not self.enabled or speed == 0.:
             return ZERO
         if self.mode == "quadratic":
-            drag = self.drag_factor * speed**2
-            return Loads(self.downforce_factor * speed**2, drag, -drag * u / speed, -drag * v / speed,
-                         0., 0., 0., 0., 0., self.cg_height + heave, 0., 0.)
+            pressure_area = self.dynamic_pressure_area_factor * speed**2
+            drag = self.cd * pressure_area
+            return Loads(-self.cl * pressure_area, drag, -drag * u / speed, -drag * v / speed,
+                         0., 0., 0., 0., 0., self.cg_height + heave, self.cl, self.cd)
         state = self.modal.calculate_from_modal(speed, heave, pitch, roll)
         down = state["F_down"]
         drag = max(0., state["F_drag"])

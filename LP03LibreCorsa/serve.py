@@ -10,7 +10,7 @@ import math
 from pathlib import Path
 import sys
 import tarfile
-from threading import Event, Lock, Thread
+from threading import Lock
 from time import monotonic
 from urllib.parse import parse_qs, urlsplit
 from urllib.request import urlopen
@@ -22,18 +22,20 @@ ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT.parent))
 
 from Vehicle14DOFLab.driving_scene import road_markings
-from Vehicle14DOFLab.manual_drive import DRIVE_KEYS, ManualDrive
-from Vehicle14DOFLab.model import Vehicle14DOF
+from Vehicle14DOFLab.manual_drive import ManualDrive
+from Vehicle14DOFLab.model import Vehicle14DOF, default_desktop_config
+from Vehicle14DOFLab.resources import DEFAULT_TRACK
 from Vehicle14DOFLab.track import DEFAULT_TRACK_WIDTH_M, Track
-from Vehicle14DOFLab.vehicle_stl import triangles
+from Vehicle14DOFLab.vehicle_stl import STL_DIRECTORY, triangles
 from Vehicle14DOFLab._vendor.suspension.project import CORNERS
-from live_drive import LiveDriveLoop, NEUTRAL_GAMEPAD
+from live_session import CHANNELS, LiveSession, pack_row
 from live_tires import LiveTires
-from vehicle_settings import DRIVE_RESPONSE_DEFAULTS, VehicleSetup, display_values, fields
+from vehicle_settings import VehicleSetup, fields
 
 OPEN_CAR = ROOT / "open_car"
 DEMO_CONFIG = OPEN_CAR / "vehicle.json"
-DEMO_TRACK = OPEN_CAR / "demo_track.csv"
+DEMO_TRACK = OPEN_CAR / "fsae_A_2025.csv"
+LOCAL_CONFIG = ROOT / "local_car" / "vehicle.json"
 THREE_VERSION = "0.187.0"
 THREE_SHA256 = "ff540832ded0cfe919764d24a3d88f3e2a05f23303f876423e4f893841e90728"
 THREE_FILES = (
@@ -41,14 +43,6 @@ THREE_FILES = (
     "examples/jsm/objects/Sky.js", "examples/jsm/lights/SunLight.js",
     "examples/jsm/lights/SunLightShadow.js", "examples/jsm/loaders/STLLoader.js",
 )
-CHANNELS = (
-    "time_s", "x_m", "y_m", "yaw_deg", "heave_mm", "pitch_deg", "roll_deg",
-    "speed_mps", "throttle", "brake",
-    *(f"{corner}_{key}" for corner in CORNERS
-      for key in ("wheel_travel_mm", "steer_deg", "wheel_spin_rad", "fz_n")),
-)
-
-
 def three_files():
     cache = ROOT / ".cache" / f"three-{THREE_VERSION}.tgz"
     cache.parent.mkdir(exist_ok=True)
@@ -61,12 +55,13 @@ def three_files():
             raise ValueError("Three.js 下載內容的 SHA-256 不符")
         cache.write_bytes(archive)
     with tarfile.open(fileobj=io.BytesIO(archive), mode="r:gz") as package:
-        return {f"/three/{name}": ("text/javascript", package.extractfile(f"package/{name}").read())
-                for name in THREE_FILES}
-
-
-def pack_row(row):
-    return [round(float(row[key]), 6) for key in CHANNELS]
+        return {
+            f"/three/{name}": (
+                "text/plain" if name == "LICENSE" else "text/javascript",
+                package.extractfile(f"package/{name}").read(),
+            )
+            for name in (*THREE_FILES, "LICENSE")
+        }
 
 
 def read_replay(path):
@@ -142,138 +137,16 @@ def json_asset(data):
     return "application/json", json.dumps(data, separators=(",", ":"), allow_nan=False).encode()
 
 
-class LiveSession:
-    """Own the desktop solver lifecycle and release input when the tab disconnects."""
-
-    def __init__(self, vehicle, track, step, setup):
-        self.vehicle, self.track, self.step = vehicle, track, step
-        self.setup = setup
-        self.revision = 0
-        self.lock = Lock()
-        self.closed = Event()
-        self.client = None
-        self.last_seen = 0.
-        self.running = False
-        self.input_stale = False
-        self.loop = self.new_loop()
-        self.watchdog = Thread(target=self.watch_connection, daemon=True)
-        self.watchdog.start()
-
-    def new_loop(self):
-        return LiveDriveLoop(self.new_drive(self.vehicle, self.setup.config))
-
-    def new_drive(self, vehicle, config):
-        response = {key: config[key] for key in DRIVE_RESPONSE_DEFAULTS}
-        return ManualDrive(vehicle, track=self.track, step=self.step, **response)
-
-    def observe(self, client):
-        with self.lock:
-            loop = self.loop
-            rows = loop.drive.rows[-2:]
-            state = (self.client not in (None, client), self.running and loop.error is None,
-                     str(loop.error) if loop.error else None, self.revision)
-        return loop, rows, state
-
-    @staticmethod
-    def snapshot(rows, state):
-        occupied, running, error, revision = state
-        return {"occupied": occupied, "running": running, "error": error, "revision": revision,
-                "frames": [pack_row(row) for row in rows]}
-
-    def watch_connection(self):
-        while not self.closed.wait(.1):
-            with self.lock:
-                age = monotonic() - self.last_seen
-                if self.client and self.running:
-                    if age > .35 and not self.input_stale:
-                        self.loop.set_input(())
-                        self.input_stale = True
-                    if age > 1.5:
-                        self.loop.pause()
-                        self.running = False
-                if self.client and age > 1.5:
-                    self.client = None
-
-    def exchange(self, message):
-        client = message.get("client")
-        action = message.get("action")
-        keys = message.get("keys")
-        gamepad = message.get("gamepad", NEUTRAL_GAMEPAD)
-        if (not isinstance(client, str) or not 1 <= len(client) <= 64
-                or action not in (None, "start", "pause", "reset", "open_setup", "apply_setup")
-                or not isinstance(keys, list) or len(keys) > len(DRIVE_KEYS)
-                or any(not isinstance(key, str) or key not in DRIVE_KEYS for key in keys)):
-            raise ValueError("控制資料格式錯誤")
-        if (not isinstance(gamepad, (list, tuple)) or len(gamepad) != 3
-                or any(type(value) not in (int, float) or not low <= value <= 1.
-                       for value, low in zip(gamepad, (-1., 0., 0.)))):
-            raise ValueError("手把資料格式錯誤")
-        gamepad = tuple(gamepad)
-        setup_result = None
-        with self.lock:
-            occupied = self.client not in (None, client)
-            if not occupied:
-                self.client = client
-                self.last_seen = monotonic()
-                self.input_stale = False
-                if self.loop.error is not None:
-                    self.running = False
-                if action == "reset":
-                    self.loop.close()
-                    self.loop = self.new_loop()
-                    self.running = False
-                    self.revision += 1
-                elif action in ("open_setup", "apply_setup"):
-                    setup_result = self.edit_setup(action, message.get("values"))
-                elif action == "pause" and self.running:
-                    self.loop.pause()
-                    self.running = False
-                elif action == "start" and not self.running and self.loop.error is None:
-                    self.loop.set_input(keys, gamepad)
-                    self.loop.resume()
-                    self.running = True
-                elif self.running:
-                    self.loop.set_input(keys, gamepad)
-            rows = self.loop.drive.rows[-2:]
-            state = (occupied, self.running and self.loop.error is None,
-                     str(self.loop.error) if self.loop.error else None, self.revision)
-        result = self.snapshot(rows, state)
-        if action in ("open_setup", "apply_setup"):
-            result["setup"] = setup_result if not occupied else {"error": "另一個分頁正在控制。"}
-        return result
-
-    def edit_setup(self, action, values):
-        if action == "open_setup":
-            was_running = self.running
-            if was_running:
-                self.loop.pause()
-                self.running = False
-            return {"values": display_values(self.setup.config), "wasRunning": was_running}
-        if self.running:
-            return {"error": "請暫停試駕後再套用。"}
-        try:
-            vehicle, updated = self.setup.build(values)
-            drive = self.new_drive(vehicle, updated)
-        except (ValueError, ArithmeticError, OSError, RuntimeError, TypeError) as error:
-            return {"error": f"無法套用車輛設定。{error}"}
-        self.loop.close()
-        self.loop = LiveDriveLoop(drive)
-        self.vehicle = vehicle
-        self.setup.config = updated
-        self.revision += 1
-        return {"values": display_values(updated)}
-
-    def close(self):
-        self.closed.set()
-        self.watchdog.join()
-        with self.lock:
-            self.loop.close()
-
-
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     disable_nagle_algorithm = True
     timeout = 5
+
+    def route(self, path):
+        profile, slash, rest = path[1:].partition("/")
+        if profile in ("open-car", "local-car", "custom"):
+            return self.server.profiles.get(profile), f"/{rest}" if slash else "/"
+        return next(iter(self.server.profiles.values())), path
 
     def send_asset(self, asset):
         kind, body = asset
@@ -287,6 +160,13 @@ class Handler(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError):
             pass
 
+    def redirect(self, location, status=302):
+        self.send_response(status)
+        self.send_header("Location", location)
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
     def do_GET(self):
         request = urlsplit(self.path)
         path = request.path
@@ -294,14 +174,25 @@ class Handler(BaseHTTPRequestHandler):
             self.send_response(204)
             self.end_headers()
             return
-        if path == "/live-stream" and self.server.live:
+        if path in ("/local-car", "/local-car/") and not self.server.load_local_profile():
+            self.redirect("/")
+            return
+        profile, path = self.route(path)
+        if profile is None:
+            self.send_error(404)
+            return
+        if path == "/" and not request.path.endswith("/"):
+            self.redirect(request.path + "/", status=308)
+            return
+        assets, live = profile
+        if path == "/live-stream" and live:
             client = parse_qs(request.query).get("client", [""])[0]
             if not 1 <= len(client) <= 64 or self.headers.get("Host") != self.local_host:
                 self.send_error(400)
                 return
-            self.stream_states(client)
+            self.stream_states(live, client)
             return
-        asset = self.server.assets.get(path)
+        asset = assets.get(path) or self.server.assets.get(path)
         if asset is None:
             self.send_error(404)
             return
@@ -311,8 +202,7 @@ class Handler(BaseHTTPRequestHandler):
     def local_host(self):
         return f"127.0.0.1:{self.server.server_port}"
 
-    def stream_states(self, client):
-        live = self.server.live
+    def stream_states(self, live, client):
         self.close_connection = True
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
@@ -338,7 +228,8 @@ class Handler(BaseHTTPRequestHandler):
             pass
 
     def do_POST(self):
-        if self.path != "/live" or self.server.live is None:
+        profile, path = self.route(urlsplit(self.path).path)
+        if path != "/live" or profile is None or profile[1] is None:
             self.send_error(404)
             return
         expected_host = self.local_host
@@ -354,7 +245,7 @@ class Handler(BaseHTTPRequestHandler):
             message = json.loads(self.rfile.read(length))
             if not isinstance(message, dict):
                 raise ValueError("控制資料格式錯誤")
-            result = self.server.live.exchange(message)
+            result = profile[1].exchange(message)
         except (ValueError, TimeoutError):
             self.send_error(400)
             return
@@ -364,36 +255,48 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
+def build_profile(args, config, replay, *, desktop=False, session_factory=LiveSession):
+    config = config.resolve()
+    settings = json.loads(config.read_text(encoding="utf-8-sig"))
+    default_track = DEFAULT_TRACK if desktop else DEMO_TRACK
+    track_path = args.track or config.parent / settings.get("track_file", default_track)
+    mesh_path = settings.get("stl_directory", STL_DIRECTORY if desktop else None)
+    mesh_dir = args.mesh_dir or (config.parent / mesh_path if mesh_path is not None else None)
+    vehicle = Vehicle14DOF(config)
+    if args.live:
+        vehicle.tires = LiveTires(vehicle.tires)
+    track = Track.from_csv(track_path, width=args.width)
+    assets, scene = scene_assets(vehicle, track, mesh_dir)
+    scene["label"] = f"{track_path.stem} · {args.width:g} m"
+    scene["mode"] = "live" if args.live else "replay"
+    scene["config"] = config.name
+    live = None
+    if args.live:
+        scene["setup"] = fields()
+        live = session_factory(vehicle, track, args.step, VehicleSetup(config))
+    else:
+        assets["/replay.json"] = json_asset(replay if replay is not None else demo_replay(vehicle, track))
+    return assets, scene, live
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--replay", type=Path)
     mode.add_argument("--live", action="store_true")
-    parser.add_argument("--track", type=Path, default=DEMO_TRACK)
+    parser.add_argument("--track", type=Path)
     parser.add_argument("--width", type=float, default=DEFAULT_TRACK_WIDTH_M)
-    parser.add_argument("--config", type=Path, default=DEMO_CONFIG)
+    profile = parser.add_mutually_exclusive_group()
+    profile.add_argument("--config", type=Path)
+    profile.add_argument("--demo", action="store_true", help="use the public demo profile")
     parser.add_argument("--mesh-dir", type=Path, help="directory containing the body and four wheel STL files")
     parser.add_argument("--step", type=float, default=.005, help="live solver integration step in seconds")
     parser.add_argument("--port", type=int, help="loopback port (default: replay 8765, live 8766)")
     parser.add_argument("--no-open", action="store_true")
     args = parser.parse_args()
 
-    config = args.config.resolve()
-    vehicle = Vehicle14DOF(config)
-    if args.live:
-        vehicle.tires = LiveTires(vehicle.tires)
-    track = Track.from_csv(args.track, width=args.width)
-    assets, scene = scene_assets(vehicle, track, args.mesh_dir)
-    assets.update(three_files())
-    scene["label"] = f"{args.track.stem} · {args.width:g} m"
-    scene["mode"] = "live" if args.live else "replay"
-    scene["config"] = config.name
-    if args.live:
-        scene["setup"] = fields()
-    assets["/scene.json"] = json_asset(scene)
-    if not args.live:
-        frames = read_replay(args.replay) if args.replay else demo_replay(vehicle, track)
-        assets["/replay.json"] = json_asset(frames)
+    replay = read_replay(args.replay) if args.replay else None
+    assets = three_files()
     for url, name, kind in (
         ("/", "index.html", "text/html; charset=utf-8"),
         ("/viewer.js", "viewer.js", "text/javascript"),
@@ -406,18 +309,58 @@ def main():
     port = args.port if args.port is not None else (8766 if args.live else 8765)
     with ThreadingHTTPServer(("127.0.0.1", port), Handler) as server:
         server.assets = assets
-        server.live = LiveSession(vehicle, track, args.step, VehicleSetup(config.resolve())) if args.live else None
-        url = f"http://127.0.0.1:{server.server_port}/"
-        print(f"LP03 {scene['mode']} {url}", flush=True)
-        if not args.no_open:
-            webbrowser.open(url)
+        server.profiles = {}
+        local_lock = Lock()
+        local_config = None
+        if not args.demo and args.config is None:
+            candidate = LOCAL_CONFIG if LOCAL_CONFIG.exists() else default_desktop_config()
+            if candidate.is_file():
+                local_config = candidate
+        default_key = "custom" if args.config else "open-car"
+        default_name = "自訂車輛" if args.config else "Open Car"
+        options = [{"label": default_name, "path": f"/{default_key}/"}]
+        if local_config is not None:
+            options.append({"label": "本地車輛", "path": "/local-car/"})
+
+        def publish_profile(key, profile_assets, scene, live):
+            profile_assets["/scene.json"] = json_asset(scene | {"profile": f"/{key}/", "profiles": options})
+            server.profiles[key] = profile_assets, live
+
+        def load_local_profile():
+            nonlocal local_config
+            with local_lock:
+                if local_config is None:
+                    return False
+                if "local-car" not in server.profiles:
+                    try:
+                        profile = build_profile(args, local_config, replay, desktop=local_config != LOCAL_CONFIG)
+                    except (OSError, ValueError, ArithmeticError, TypeError, KeyError, RuntimeError) as error:
+                        print(f"無法載入本地車輛：{error}", flush=True)
+                        local_config = None
+                        options.pop()
+                        publish_profile(default_key, *default_profile)
+                        return False
+                    publish_profile("local-car", *profile)
+                return True
+
+        server.load_local_profile = load_local_profile
         try:
+            default_profile = build_profile(args, args.config or DEMO_CONFIG, replay)
+            publish_profile(default_key, *default_profile)
+
+            url = f"http://127.0.0.1:{server.server_port}/"
+            print(f"LP03 {'live' if args.live else 'replay'} {url}", flush=True)
+            if not args.no_open:
+                webbrowser.open(url)
             server.serve_forever()
         except KeyboardInterrupt:
             pass
         finally:
-            if server.live:
-                server.live.close()
+            with local_lock:
+                local_config = None
+                for _, live in server.profiles.values():
+                    if live:
+                        live.close()
 
 
 if __name__ == "__main__":

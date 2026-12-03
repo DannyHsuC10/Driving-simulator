@@ -11,6 +11,19 @@ from vehicle_settings import VehicleSetup, display_values
 
 
 class LiveTireTests(unittest.TestCase):
+    def test_public_aero_uses_constant_coefficients(self):
+        setup = VehicleSetup(DEMO_CONFIG)
+        values = display_values(setup.config)
+        vehicle, _ = setup.build(values)
+        at_72_kmh = vehicle.aero.loads(20., 0., 0., 0., 0.)
+        at_36_kmh = vehicle.aero.loads(10., 0., -.02, .04, -.03)
+        coefficients = setup.config["aero"]["coefficients"]
+        pressure_area = .5 * coefficients["rho"] * coefficients["area"] * 20.**2
+        expected = pressure_area * np.array([-coefficients["CL0"], coefficients["CD0"]])
+        np.testing.assert_allclose([at_72_kmh.downforce, at_72_kmh.drag], expected)
+        np.testing.assert_allclose([at_36_kmh.downforce, at_36_kmh.drag], expected / 4)
+        self.assertEqual((at_72_kmh.cl, at_72_kmh.cd), (coefficients["CL0"], coefficients["CD0"]))
+
     def test_contact_matches_original_across_load_slip_and_camber(self):
         rng = np.random.default_rng(14)
         reference = Vehicle14DOF(DEMO_CONFIG).tires

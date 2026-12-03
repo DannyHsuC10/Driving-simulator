@@ -118,7 +118,7 @@ function carMesh(geometry, material) {
 }
 
 async function loadPart(loader, name, pivot, material) {
-  const geometry = await loader.loadAsync(`/mesh/${name}.stl`);
+  const geometry = await loader.loadAsync(`./mesh/${name}.stl`);
   geometry.scale(0.001, 0.001, 0.001);
   geometry.translate(-pivot[0], -pivot[1], -pivot[2]);
   geometry.applyMatrix4(cadToWorld);
@@ -186,7 +186,9 @@ function liveControls(settings, onState) {
   const reset = element('reset');
   const status = element('live-status');
   const gamepadStatus = element('gamepad-status');
-  const worker = new Worker('/live-transport.js', { type: 'module' });
+  const browserPhysics = settings.physics === 'browser';
+  const worker = new Worker(browserPhysics ? './pages-worker.js' : './live-transport.js', { type: 'module' });
+  if (browserPhysics) status.textContent = '載入物理引擎…';
   const keys = new Set();
   const bindings = {
     KeyW: 'w', KeyA: 'a', KeyS: 's', KeyD: 'd',
@@ -228,7 +230,7 @@ function liveControls(settings, onState) {
     running = false;
     button.disabled = reset.disabled = true;
     panel.setAvailable(false);
-    status.textContent = `連線中斷 · ${message}`;
+    status.textContent = `${browserPhysics ? '物理引擎錯誤' : '連線中斷'} · ${message}`;
   };
   worker.onerror = (event) => showError(event.message);
   worker.onmessage = ({ data: { state, connectionError, setup } }) => {
@@ -278,9 +280,15 @@ function liveControls(settings, onState) {
 }
 
 async function main() {
-  const settings = await getJson('/scene.json');
+  const settings = await getJson('./scene.json');
+  const selector = element('vehicle-profile');
+  for (const {label, path} of settings.profiles) selector.add(new Option(label, path));
+  selector.value = settings.profile;
+  selector.hidden = false;
+  selector.disabled = settings.profiles.length === 1;
+  selector.addEventListener('change', () => window.location.assign(selector.value));
   const live = settings.mode === 'live';
-  const frames = live ? null : await getJson('/replay.json');
+  const frames = live ? null : await getJson('./replay.json');
   const column = Object.fromEntries(settings.channels.map((name, i) => [name, i]));
   const canvas = element('scene');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -299,6 +307,12 @@ async function main() {
   const environment = createGoldenHourEnvironment(scene, renderer);
   addCourse(scene, settings.track);
   const { body, wheels } = await addCar(scene, settings);
+  const wheelOffsets = settings.mesh
+    ? settings.mesh.stlHubs.map(([x, y, z]) => {
+        const [refX, refY, refZ] = settings.mesh.reference;
+        return new THREE.Vector3(y - refY, z - refZ, x - refX);
+      })
+    : settings.axles.map(([x, y], i) => new THREE.Vector3(y, settings.radii[i] - settings.cgHeight, x));
 
   element('course').textContent = settings.label;
   const loads = settings.corners.map((corner) => {
@@ -318,7 +332,7 @@ async function main() {
   let playing = false;
   let dirty = true;
   let last = performance.now();
-  let liveState = null;
+  let liveState = settings.initialFrame ? { frames: [settings.initialFrame], running: false } : null;
   let received = last;
   let lastDraw = -Infinity;
   let drawnTime = -Infinity;
@@ -333,8 +347,7 @@ async function main() {
       .multiply(rotation.setFromAxisAngle(axisZ, degrees(read('roll_deg'))));
     wheels.forEach((wheel, i) => {
       const corner = settings.corners[i];
-      const [x, y] = settings.axles[i];
-      wheel.position.set(y, settings.radii[i] - settings.cgHeight, x)
+      wheel.position.copy(wheelOffsets[i])
         .applyQuaternion(body.quaternion).add(body.position);
       wheel.position.y += read(`${corner}_wheel_travel_mm`) / 1000;
       wheel.quaternion.setFromAxisAngle(axisY, yaw + degrees(read(`${corner}_steer_deg`)))

@@ -1,5 +1,0 @@
-section,Type,Start_X,Start_Y,End_X,End_Y,Center_X,Center_Y,Radius,Start_Angle (deg),End_Angle (deg),length,Direction
-1,LINE,0,0,40,0,,,,,,40,
-2,ARC,40,0,40,32,40,16,16,-90,90,50.2654824574,Counterclockwise
-3,LINE,40,32,0,32,,,,,,40,
-4,ARC,0,32,0,0,0,16,16,90,270,50.2654824574,Counterclockwise

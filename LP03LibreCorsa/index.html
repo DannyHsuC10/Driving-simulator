@@ -4,15 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>LP03 駕駛模擬</title>
-  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="./style.css">
   <script type="importmap">
-    {"imports":{"three":"/three/build/three.module.js","three/addons/":"/three/examples/jsm/"}}
+    {"imports":{"three":"./three/build/three.module.js","three/addons/":"./three/examples/jsm/"}}
   </script>
 </head>
 <body>
   <main>
     <canvas id="scene" aria-label="LP03 三維場景"></canvas>
     <header><strong>LP03</strong><span id="course"></span>
+      <select id="vehicle-profile" aria-label="車輛來源" hidden></select>
       <button id="vehicle-settings" type="button" aria-controls="setup-panel" aria-haspopup="dialog" aria-expanded="false" hidden disabled>⚙ 車輛設定</button>
     </header>
     <aside aria-label="車輛遙測">
@@ -50,6 +51,6 @@
       </form>
     </dialog>
   </main>
-  <script type="module" src="/viewer.js"></script>
+  <script type="module" src="./viewer.js"></script>
 </body>
 </html>

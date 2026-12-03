@@ -21,7 +21,7 @@ footer { bottom: 1rem; left: 1rem; right: 1rem; display: flex; align-items: cent
 button, select { font: inherit; background: #263642; color: inherit; border: 1px solid #637785; padding: .36rem .62rem; border-radius: .35rem; }
 button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid #ffc075; }
 #status { top: 45%; left: 50%; transform: translateX(-50%); width: max-content; max-width: 80%; }
-#vehicle-settings { font-size: .8rem; white-space: nowrap; }
+#vehicle-profile, #vehicle-settings { font-size: .8rem; white-space: nowrap; }
 #setup-panel {
   position: fixed; inset: .75rem .75rem .75rem auto; margin: 0;
   box-sizing: border-box; width: min(25rem, calc(100vw - 1.5rem)); max-width: none;

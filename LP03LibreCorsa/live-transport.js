@@ -8,7 +8,7 @@ let running = false;
 let timer;
 let inFlight = false;
 let urgent = false;
-const snapshots = new EventSource(`/live-stream?client=${encodeURIComponent(client)}`);
+const snapshots = new EventSource(`./live-stream?client=${encodeURIComponent(client)}`);
 
 snapshots.onmessage = ({ data }) => {
   const state = JSON.parse(data);
@@ -41,7 +41,7 @@ async function poll() {
   const setup = command?.name === 'open_setup' || command?.name === 'apply_setup';
   let failed = false;
   try {
-    const response = await fetch('/live', {
+    const response = await fetch('./live', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-LP03-Control': '1' },
       body: JSON.stringify({ client, action: command?.name ?? null, keys, gamepad, values: command?.values }),
