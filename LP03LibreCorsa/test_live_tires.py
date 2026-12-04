@@ -1,5 +1,6 @@
 """Regression coverage for the live-only scalar contact calculation."""
 
+import json
 import unittest
 
 import numpy as np
@@ -7,6 +8,7 @@ import numpy as np
 from serve import CHANNELS, DEMO_CONFIG, DEMO_TRACK, Track, Vehicle14DOF, demo_replay, scene_assets
 from Vehicle14DOFLab.manual_drive import ManualDrive
 from live_tires import LiveTires
+from pages_physics import BrowserPhysics
 from vehicle_settings import VehicleSetup, display_values
 
 
@@ -72,3 +74,42 @@ class LiveTireTests(unittest.TestCase):
         self.assertTrue(np.isfinite(frames).all())
         self.assertTrue(np.all(np.diff(frames[:, 0]) > 0))
         np.testing.assert_array_equal(frames[0, 1:3], frames[-1, 1:3])
+
+    def test_browser_setup_applies_independent_quadratic_inputs(self):
+        physics = BrowserPhysics()
+
+        def exchange(action, *, keys=(), gamepad=(0., 0., 0.), values=None):
+            return json.loads(physics.exchange(json.dumps(
+                dict(action=action, keys=keys, gamepad=gamepad, values=values)
+            )))
+
+        def sample():
+            row = json.loads(physics.advance())["frames"][-1]
+            return tuple(row[CHANNELS.index(channel)] for channel in ("FL_steer_deg", "throttle", "brake"))
+
+        values = exchange("open_setup")["setup"]["values"]
+        self.assertFalse(values["quadratic_steering"])
+        self.assertFalse(values["quadratic_throttle"])
+        values.update(steer_response_s=0., throttle_response_s=0., brake_response_s=0.)
+        for steering, throttle, expected in (
+            (False, False, (-15., .5, 0.)),
+            (True, False, (-7.5, .5, 0.)),
+            (False, True, (-15., .25, 0.)),
+            (True, True, (-7.5, .25, 0.)),
+        ):
+            values.update(quadratic_steering=steering, quadratic_throttle=throttle)
+            applied = exchange("apply_setup", values=values)
+            self.assertEqual(applied["setup"]["values"], values)
+            exchange("start", gamepad=(-.5, .5, 0.))
+            self.assertEqual(sample(), expected)
+            exchange(None, gamepad=(1., 1., 0.))
+            self.assertEqual(sample(), (30., 1., 0.))
+            exchange(None, gamepad=(0., 1., .5))
+            self.assertEqual(sample(), (0., 0., .5))
+            exchange("pause")
+
+        values.update(steer_response_s=.04, throttle_response_s=.04)
+        exchange("apply_setup", values=values)
+        exchange("start", keys=("a", "w"))
+        self.assertEqual(sample(), (7.5, .25, 0.))
+        self.assertEqual(sample(), (30., 1., 0.))

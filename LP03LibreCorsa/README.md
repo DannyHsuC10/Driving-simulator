@@ -8,6 +8,8 @@
 
 線上版使用 WebGL 2 繪圖，並透過 Pyodide 在每個瀏覽器分頁內執行相同的 14 DOF 求解器。GitHub Actions 會將 Open Car 試駕版建置到 GitHub Pages。
 
+在 **Vehicle Setup** 的 **Input Response** 區塊，可分別勾選 **Quadratic steering** 和 **Quadratic throttle**，再按 **Apply and Reset**。勾選後，50% 的平滑輸入會輸出 25% 的轉向或油門，滿輸入仍輸出 100%。預設使用線性曲線。
+
 ## 在 Windows 啟動
 
 - **回放**：雙擊 `Start-Replay.bat`，在瀏覽器按**Play**，也可拖曳時間軸或切換鏡頭。預設顯示一圈由程式產生的示範遙測。

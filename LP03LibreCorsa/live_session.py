@@ -6,7 +6,7 @@ from time import monotonic
 from Vehicle14DOFLab._vendor.suspension.project import CORNERS
 from Vehicle14DOFLab.manual_drive import DRIVE_KEYS, ManualDrive
 from live_drive import LiveDriveLoop, NEUTRAL_GAMEPAD
-from vehicle_settings import DRIVE_RESPONSE_DEFAULTS, display_values
+from vehicle_settings import DRIVER_INPUT_DEFAULTS, display_values
 
 
 CHANNELS = (
@@ -45,8 +45,8 @@ class LiveSession:
         return self.loop_factory(self.new_drive(self.vehicle, self.setup.config))
 
     def new_drive(self, vehicle, config):
-        response = {key: config[key] for key in DRIVE_RESPONSE_DEFAULTS}
-        return ManualDrive(vehicle, track=self.track, step=self.step, **response)
+        driver_inputs = {key: config[key] for key in DRIVER_INPUT_DEFAULTS}
+        return ManualDrive(vehicle, track=self.track, step=self.step, **driver_inputs)
 
     def observe(self, client):
         with self.lock:

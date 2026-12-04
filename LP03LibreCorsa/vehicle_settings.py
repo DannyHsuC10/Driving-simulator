@@ -13,10 +13,12 @@ from Vehicle14DOFLab.resources import source_path
 from live_tires import LiveTires
 
 
-DRIVE_RESPONSE_DEFAULTS = {
+DRIVE_CURVE_DEFAULTS = {"quadratic_steering": False, "quadratic_throttle": False}
+DRIVER_INPUT_DEFAULTS = {
     "throttle_response_s": THROTTLE_RESPONSE_S,
     "brake_response_s": BRAKE_RESPONSE_S,
     "steer_response_s": STEER_RESPONSE_S,
+    **DRIVE_CURVE_DEFAULTS,
 }
 
 
@@ -25,6 +27,8 @@ GROUPS = (
         ("throttle_response_s", "Throttle (s)", 0, None, 1, 1),
         ("brake_response_s", "Brake (s)", 0, None, 1, 1),
         ("steer_response_s", "Steering (s)", 0, None, 1, 1),
+        ("quadratic_steering", "Quadratic steering", None, None, 1, 0),
+        ("quadratic_throttle", "Quadratic throttle", None, None, 1, 0),
     )),
     ("Tires", (
         ("tire_pressure_kpa", "Tire pressure (kPa)", 1, None, 1, 4),
@@ -62,7 +66,10 @@ def display_values(config):
 
 
 def patched_config(config, values):
-    if not isinstance(values, dict) or values.keys() != display_values(config).keys():
+    if not isinstance(values, dict):
+        raise ValueError("Vehicle setup is missing required fields.")
+    values = {key: config[key] for key in DRIVE_CURVE_DEFAULTS} | values
+    if values.keys() != display_values(config).keys():
         raise ValueError("Vehicle setup is missing required fields.")
     result = deepcopy(config)
     for _, items in GROUPS:
@@ -72,7 +79,10 @@ def patched_config(config, values):
             if count == 0:
                 if type(value) is not bool:
                     raise ValueError(f"{label} must be on or off.")
-                result[section][field] = value
+                if field:
+                    result[section][field] = value
+                else:
+                    result[key] = value
                 continue
             numbers = value if count == 4 else [value]
             if (not isinstance(numbers, list) or len(numbers) != count
@@ -86,7 +96,7 @@ def patched_config(config, values):
 class VehicleSetup:
     def __init__(self, path):
         self.config = json.loads(path.read_text(encoding="utf-8-sig"))
-        for key, default in DRIVE_RESPONSE_DEFAULTS.items():
+        for key, default in DRIVER_INPUT_DEFAULTS.items():
             self.config.setdefault(key, default)
         self.config["aero"] = aero_settings(self.config, path.parent)
         self.config.pop("aero_file", None)
