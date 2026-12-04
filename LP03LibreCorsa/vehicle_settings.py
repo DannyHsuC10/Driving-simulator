@@ -14,6 +14,7 @@ from live_tires import LiveTires
 
 
 DRIVE_CURVE_DEFAULTS = {"quadratic_steering": False, "quadratic_throttle": False}
+REMOVED_SETUP_FIELDS = ("tire_pressure_kpa", "static_camber_deg")
 DRIVER_INPUT_DEFAULTS = {
     "throttle_response_s": THROTTLE_RESPONSE_S,
     "brake_response_s": BRAKE_RESPONSE_S,
@@ -29,10 +30,6 @@ GROUPS = (
         ("steer_response_s", "Steering (s)", 0, None, 1, 1),
         ("quadratic_steering", "Quadratic steering", None, None, 1, 0),
         ("quadratic_throttle", "Quadratic throttle", None, None, 1, 0),
-    )),
-    ("Tires", (
-        ("tire_pressure_kpa", "Tire pressure (kPa)", 1, None, 1, 4),
-        ("static_camber_deg", "Static camber (°)", -20, 20, 1, 4),
     )),
     ("Powertrain and Brakes", (
         ("dc_voltage", "DC bus voltage (V)", 1, None, 1, 1),
@@ -69,6 +66,8 @@ def patched_config(config, values):
     if not isinstance(values, dict):
         raise ValueError("Vehicle setup is missing required fields.")
     values = {key: config[key] for key in DRIVE_CURVE_DEFAULTS} | values
+    for key in REMOVED_SETUP_FIELDS:
+        values.pop(key, None)
     if values.keys() != display_values(config).keys():
         raise ValueError("Vehicle setup is missing required fields.")
     result = deepcopy(config)

@@ -61,9 +61,15 @@ class LiveTireTests(unittest.TestCase):
     def test_public_config_rebuilds_and_replays_without_stl(self):
         setup = VehicleSetup(DEMO_CONFIG)
         values = display_values(setup.config)
-        self.assertEqual(values["tire_pressure_kpa"], [55.] * 4)
-        vehicle, _ = setup.build(values)
+        self.assertNotIn("tire_pressure_kpa", values)
+        self.assertNotIn("static_camber_deg", values)
+        # An older setup form must not overwrite the profile's tire configuration.
+        vehicle, updated = setup.build(values | {"tire_pressure_kpa": [60.] * 4,
+                                                  "static_camber_deg": [-2.] * 4})
         np.testing.assert_array_equal(vehicle.tires.pressure, [55000.] * 4)
+        np.testing.assert_array_equal(vehicle.camber, [0.] * 4)
+        self.assertEqual(updated["tire_pressure_kpa"], setup.config["tire_pressure_kpa"])
+        self.assertEqual(updated["static_camber_deg"], setup.config["static_camber_deg"])
 
         track = Track.from_csv(DEMO_TRACK)
         assets, scene = scene_assets(vehicle, track)
