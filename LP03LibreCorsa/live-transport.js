@@ -8,7 +8,7 @@ let running = false;
 let timer;
 let inFlight = false;
 let urgent = false;
-const snapshots = new EventSource(`/live-stream?client=${encodeURIComponent(client)}`);
+const snapshots = new EventSource(`./live-stream?client=${encodeURIComponent(client)}`);
 
 snapshots.onmessage = ({ data }) => {
   const state = JSON.parse(data);
@@ -19,7 +19,7 @@ snapshots.onerror = () => {
   keys = [];
   gamepad = neutralGamepad;
   commands.push({ name: 'pause' });
-  self.postMessage({ connectionError: '等待物理更新' });
+  self.postMessage({ connectionError: 'Waiting for physics updates' });
 };
 
 self.onmessage = ({ data }) => {
@@ -41,7 +41,7 @@ async function poll() {
   const setup = command?.name === 'open_setup' || command?.name === 'apply_setup';
   let failed = false;
   try {
-    const response = await fetch('/live', {
+    const response = await fetch('./live', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-LP03-Control': '1' },
       body: JSON.stringify({ client, action: command?.name ?? null, keys, gamepad, values: command?.values }),
@@ -56,7 +56,7 @@ async function poll() {
     gamepad = neutralGamepad;
     for (const pending of [command, ...commands]) {
       if (pending?.name === 'open_setup' || pending?.name === 'apply_setup') {
-        self.postMessage({ setup: { command: pending.name, result: { error: '車輛設定連線中斷，請重新開啟設定。' } } });
+        self.postMessage({ setup: { command: pending.name, result: { error: 'Connection lost. Reopen Vehicle Setup to try again.' } } });
       }
     }
     commands.splice(0, commands.length, { name: 'pause' });

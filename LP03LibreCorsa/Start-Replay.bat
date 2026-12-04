@@ -1,17 +1,18 @@
 @echo off
 setlocal
-py -3 -B -c "import numpy" >nul 2>nul
+py -3 -B -c "import numpy, openpyxl" >nul 2>nul
 if not errorlevel 1 (
     py -3 -B "%~dp0serve.py" %*
     goto done
 )
-python -B -c "import numpy" >nul 2>nul
+python -B -c "import numpy, openpyxl" >nul 2>nul
 if not errorlevel 1 (
     python -B "%~dp0serve.py" %*
     goto done
 )
 set "LP03_CODEX_PYTHON=%USERPROFILE%\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe"
-if exist "%LP03_CODEX_PYTHON%" (
+"%LP03_CODEX_PYTHON%" -B -c "import numpy, openpyxl" >nul 2>nul
+if not errorlevel 1 (
     "%LP03_CODEX_PYTHON%" -B "%~dp0serve.py" %*
     goto done
 )

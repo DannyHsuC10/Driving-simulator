@@ -1,6 +1,7 @@
 """Interpolate LapSim shaft torque curves and voltage envelopes."""
 
 import csv
+from zipfile import BadZipFile
 
 import numpy as np
 
@@ -9,26 +10,51 @@ from .localization import localize
 
 class MotorCurve:
     def __init__(self, path):
-        points = []
-        with path.open(encoding="utf-8-sig", newline="") as stream:
-            reader = csv.DictReader(stream)
-            columns = set(reader.fieldnames or ())
-            rpm_key, torque_key = ("rpm", "T_shaft_Nm") if {"rpm", "T_shaft_Nm"} <= columns else ("speed", "torque")
-            if not {rpm_key, torque_key} <= columns:
-                raise ValueError(localize("{filename} 須包含 rpm,T_shaft_Nm 或 speed,torque。", filename=path.name))
-            for row in reader:
-                try:
-                    points.append((float(row[rpm_key]), float(row[torque_key])))
-                except (TypeError, ValueError) as exc:
-                    raise ValueError(localize(
-                        "{filename} 第 {line_number} 列的馬達資料須為數字。",
-                        filename=path.name, line_number=reader.line_num,
-                    )) from exc
+        if path.suffix.lower() == ".xlsx":
+            points = self.read_workbook(path)
+        else:
+            with path.open(encoding="utf-8-sig", newline="") as stream:
+                points = self.read_points(path, csv.reader(stream))
         if len(points) < 2:
             raise ValueError(localize("{filename} 至少需要兩筆馬達資料。", filename=path.name))
         self.rpm, self.torque = np.asarray(sorted(points), dtype=float).T
         if not np.isfinite(points).all() or self.rpm[0] < 0 or np.any(np.diff(self.rpm) <= 0):
             raise ValueError(localize("{filename} 的轉速須為不重複的非負數，且資料須為有限值。", filename=path.name))
+
+    @classmethod
+    def read_workbook(cls, path):
+        from openpyxl import load_workbook
+
+        with path.open("rb") as stream:
+            try:
+                workbook = load_workbook(stream, read_only=True, data_only=True, keep_links=False)
+            except BadZipFile as error:
+                raise ValueError(f"無法讀取馬達工作簿 {path.name}") from error
+            try:
+                return cls.read_points(path, workbook.worksheets[0].values)
+            finally:
+                workbook.close()
+
+    @staticmethod
+    def read_points(path, rows):
+        headers = next(rows, ())
+        columns = set(headers)
+        rpm_key, torque_key = ("rpm", "T_shaft_Nm") if {"rpm", "T_shaft_Nm"} <= columns else ("speed", "torque")
+        if not {rpm_key, torque_key} <= columns:
+            raise ValueError(localize("{filename} 須包含 rpm,T_shaft_Nm 或 speed,torque。", filename=path.name))
+        rpm_column, torque_column = headers.index(rpm_key), headers.index(torque_key)
+        points = []
+        for line, row in enumerate(rows, 2):
+            if all(value is None for value in row):
+                continue
+            try:
+                points.append((float(row[rpm_column]), float(row[torque_column])))
+            except (IndexError, TypeError, ValueError) as error:
+                raise ValueError(localize(
+                    "{filename} 第 {line_number} 列的馬達資料須為數字。",
+                    filename=path.name, line_number=line,
+                )) from error
+        return points
 
     def torque_at(self, speed_rpm):
         return np.interp(speed_rpm, self.rpm, self.torque, right=0.)
@@ -79,10 +105,11 @@ class VoltageMotorCurve:
 
 
 def load_motor_curve(path, voltage):
-    with path.open(encoding="utf-8-sig", newline="") as stream:
-        columns = next(csv.reader(stream), ())
-    if "vdc_V" in columns:
-        return VoltageMotorCurve(path, voltage)
+    if path.suffix.lower() != ".xlsx":
+        with path.open(encoding="utf-8-sig", newline="") as stream:
+            columns = next(csv.reader(stream), ())
+        if "vdc_V" in columns:
+            return VoltageMotorCurve(path, voltage)
     return MotorCurve(path)
 
 

@@ -1,4 +1,4 @@
-:root { color-scheme: dark; font: 15px system-ui, "Microsoft JhengHei", sans-serif; background: #101820; color: #f5f7fa; }
+:root { color-scheme: dark; font: 15px system-ui, sans-serif; background: #101820; color: #f5f7fa; }
 body { margin: 0; }
 main { position: relative; height: 100dvh; overflow: hidden; }
 #scene { width: 100%; height: 100%; display: block; }
@@ -21,7 +21,7 @@ footer { bottom: 1rem; left: 1rem; right: 1rem; display: flex; align-items: cent
 button, select { font: inherit; background: #263642; color: inherit; border: 1px solid #637785; padding: .36rem .62rem; border-radius: .35rem; }
 button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid #ffc075; }
 #status { top: 45%; left: 50%; transform: translateX(-50%); width: max-content; max-width: 80%; }
-#vehicle-settings { font-size: .8rem; white-space: nowrap; }
+#vehicle-profile, #vehicle-settings { font-size: .8rem; white-space: nowrap; }
 #setup-panel {
   position: fixed; inset: .75rem .75rem .75rem auto; margin: 0;
   box-sizing: border-box; width: min(25rem, calc(100vw - 1.5rem)); max-width: none;
@@ -44,8 +44,17 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 .setup-actions { position: sticky; bottom: 0; padding: .75rem 1rem; background: #121e28; border-top: 1px solid #ffffff26; }
 #setup-status { margin: 0; color: #cbd7df; font-size: .85rem; overflow-wrap: anywhere; }
 #setup-apply { flex: none; }
-@media (max-width: 560px) {
+@media (max-width: 700px) {
   header { flex-direction: column; gap: .2rem; }
+}
+@media (max-width: 560px) {
   footer { flex-wrap: wrap; }
   #replay-controls, #live-controls { flex-basis: 100%; flex-wrap: wrap; }
+}
+@media (max-width: 380px) {
+  header, aside { top: .5rem; padding: .5rem; }
+  header { left: .5rem; }
+  aside { right: .5rem; min-width: 0; }
+  .loads { column-gap: .5rem; }
+  meter { width: 1.5rem; }
 }

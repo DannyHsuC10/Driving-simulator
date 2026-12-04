@@ -30,7 +30,7 @@ def approach(current, target, full_scale, response_s):
 class ManualDrive:
     def __init__(self, vehicle, *, track=None, initial_speed=0., step=.005,
                  throttle_response_s=THROTTLE_RESPONSE_S, brake_response_s=BRAKE_RESPONSE_S,
-                 steer_response_s=STEER_RESPONSE_S):
+                 steer_response_s=STEER_RESPONSE_S, quadratic_steering=False, quadratic_throttle=False):
         if not .0001 <= step <= CONTROL_PERIOD:
             raise ValueError("積分步長須介於 0.0001 和 0.02 秒。")
         if any(not math.isfinite(seconds) or seconds < 0.
@@ -39,6 +39,8 @@ class ManualDrive:
         self.throttle_response_s = throttle_response_s
         self.brake_response_s = brake_response_s
         self.steer_response_s = steer_response_s
+        self.quadratic_steering = quadratic_steering
+        self.quadratic_throttle = quadratic_throttle
         self.vehicle = vehicle
         self.state = vehicle.initial_state(
             position=track.xy[0] if track is not None else (0., 0.),
@@ -77,11 +79,19 @@ class ManualDrive:
         throttle = 1. if "throttle" in actions else throttle
         brake = 1. if "brake" in actions else brake
         previous = self.controls
-        controls = Controls(
+        smoothed = Controls(
             approach(previous.steer_rad, MAX_STEER_RAD * steer, MAX_STEER_RAD, self.steer_response_s),
             0. if brake else approach(previous.throttle, throttle, 1., self.throttle_response_s),
             approach(previous.brake, brake, 1., self.brake_response_s),
         )
+        controls = smoothed
+        if self.quadratic_steering or self.quadratic_throttle:
+            # Shape the smoothed input without feeding the curve back into the ramp.
+            steer_rad = smoothed.steer_rad
+            if self.quadratic_steering:
+                steer_rad *= abs(steer_rad / MAX_STEER_RAD)
+            throttle_command = smoothed.throttle ** 2 if self.quadratic_throttle else smoothed.throttle
+            controls = Controls(steer_rad, throttle_command, smoothed.brake)
         # Reuse the low-speed substep limit that resolves wheel spin at launch.
         substeps = self.substeps
         if math.hypot(*self.state[DOF:DOF + 2]) < 2. * SLIP_REFERENCE_SPEED:
@@ -104,7 +114,7 @@ class ManualDrive:
         if not np.isfinite(state).all():
             raise ValueError(f"車輛狀態在 {end_time:.2f} 秒失去數值穩定性。請縮短積分步長後重新試駕。")
         distance = self.distance + math.hypot(*(state[:2] - self.state[:2]))
-        return state, controls, self.sample(state, controls, end_time, distance)
+        return state, smoothed, self.sample(state, controls, end_time, distance)
 
     def commit(self, step):
         self.state, self.controls, row = step

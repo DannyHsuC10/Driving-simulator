@@ -1,55 +1,56 @@
 <!doctype html>
-<html lang="zh-Hant">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>LP03 駕駛模擬</title>
-  <link rel="stylesheet" href="/style.css">
+  <title>LP03 Driving Simulator</title>
+  <link rel="stylesheet" href="./style.css">
   <script type="importmap">
-    {"imports":{"three":"/three/build/three.module.js","three/addons/":"/three/examples/jsm/"}}
+    {"imports":{"three":"./three/build/three.module.js","three/addons/":"./three/examples/jsm/"}}
   </script>
 </head>
 <body>
   <main>
-    <canvas id="scene" aria-label="LP03 三維場景"></canvas>
+    <canvas id="scene" aria-label="LP03 3D driving scene"></canvas>
     <header><strong>LP03</strong><span id="course"></span>
-      <button id="vehicle-settings" type="button" aria-controls="setup-panel" aria-haspopup="dialog" aria-expanded="false" hidden disabled>⚙ 車輛設定</button>
+      <select id="vehicle-profile" aria-label="Vehicle profile" hidden></select>
+      <button id="vehicle-settings" type="button" aria-controls="setup-panel" aria-haspopup="dialog" aria-expanded="false" hidden disabled>⚙ Vehicle Setup</button>
     </header>
-    <aside aria-label="車輛遙測">
+    <aside aria-label="Vehicle telemetry">
       <div class="speed"><output id="speed">—</output> km/h</div>
       <div class="loads" id="loads"></div>
-      <div class="pedals">油門 <meter id="throttle" min="0" max="1"></meter> 煞車 <meter id="brake" min="0" max="1"></meter></div>
+      <div class="pedals">Throttle <meter aria-label="Throttle" id="throttle" min="0" max="1"></meter> Brake <meter aria-label="Brake" id="brake" min="0" max="1"></meter></div>
     </aside>
-    <p id="status" role="status">載入場景與遙測…</p>
+    <p id="status" role="status">Loading the scene and telemetry…</p>
     <footer>
       <div id="replay-controls">
-        <button id="play" type="button">播放</button>
-        <input id="seek" type="range" min="0" max="1" step="0.01" value="0" aria-label="回放時間">
+        <button id="play" type="button">Play</button>
+        <input id="seek" type="range" min="0" max="1" step="0.01" value="0" aria-label="Replay time">
         <output id="time">0.0 s</output>
       </div>
       <div id="live-controls" hidden>
-        <button id="drive" type="button" disabled>開始試駕</button>
-        <button id="reset" type="button" disabled>重置</button>
-        <span>WASD 或方向鍵</span>
-        <output id="gamepad-status">手把待連線 · 按一下手把按鈕</output>
-        <output id="live-status" role="status">連線中…</output>
+        <button id="drive" type="button" disabled>Start Driving</button>
+        <button id="reset" type="button" disabled>Reset</button>
+        <span>WASD or arrow keys</span>
+        <output id="gamepad-status">Press any controller button to connect</output>
+        <output id="live-status" role="status">Connecting…</output>
       </div>
-      <label>鏡頭 <select id="camera"><option value="chase">跟車</option><option value="high">後上方</option><option value="top">俯視</option></select></label>
+      <label>Camera <select id="camera"><option value="chase">Chase</option><option value="high">High chase</option><option value="top">Overhead</option></select></label>
     </footer>
     <dialog id="setup-panel" aria-labelledby="setup-title">
       <div class="setup-heading">
-        <h2 id="setup-title">車輛設定</h2>
-        <button id="setup-close" type="button" aria-label="收起車輛設定" autofocus>×</button>
+        <h2 id="setup-title">Vehicle Setup</h2>
+        <button id="setup-close" type="button" aria-label="Close Vehicle Setup" autofocus>×</button>
       </div>
       <form id="setup-form">
         <div id="setup-fields"></div>
         <div class="setup-actions">
-          <p id="setup-status" role="status">套用後會回到起點。</p>
-          <button id="setup-apply" type="submit" disabled>套用並重置</button>
+          <p id="setup-status" role="status">Applying changes returns the car to the start.</p>
+          <button id="setup-apply" type="submit" disabled>Apply and Reset</button>
         </div>
       </form>
     </dialog>
   </main>
-  <script type="module" src="/viewer.js"></script>
+  <script type="module" src="./viewer.js"></script>
 </body>
 </html>

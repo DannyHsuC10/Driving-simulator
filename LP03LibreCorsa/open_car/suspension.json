@@ -15,17 +15,17 @@
     "reference_force_n": 500.0
   },
   "vehicle": {
-    "m": 410,
-    "lf": 0.86,
-    "lr": 0.94,
-    "tf": 1.4,
-    "tr": 1.4,
-    "h_cg": 0.37,
-    "Ixx": 45,
-    "Iyy": 140,
+    "m": 250,
+    "lf": 0.765,
+    "lr": 0.76,
+    "tf": 1.25,
+    "tr": 1.25,
+    "h_cg": 0.2,
+    "Ixx": 30,
+    "Iyy": 120,
     "body_twist_k": 150000,
     "body_twist_c": 250,
-    "h_rc_f": 0.045,
+    "h_rc_f": 0.03,
     "h_rc_r": 0.05,
     "dive_front": 0,
     "lift_rear": 0,
@@ -34,28 +34,28 @@
   },
   "tires": {
     "FL": {
-      "mu": 16,
+      "mu": 10,
       "k": 110,
       "c": 220,
-      "radius": 0.24
+      "radius": 0.2
     },
     "FR": {
-      "mu": 16,
+      "mu": 10,
       "k": 110,
       "c": 220,
-      "radius": 0.24
+      "radius": 0.2
     },
     "RL": {
-      "mu": 16,
+      "mu": 10,
       "k": 110,
       "c": 220,
-      "radius": 0.24
+      "radius": 0.2
     },
     "RR": {
-      "mu": 16,
+      "mu": 10,
       "k": 110,
       "c": 220,
-      "radius": 0.24
+      "radius": 0.2
     }
   },
   "channels": {
@@ -204,7 +204,7 @@
       "installed_mm": 0.0,
       "main_rate": 30.0,
       "tender_rate": 25.0,
-      "tender_after_static_mm": 7.883333333333334,
+      "tender_after_static_mm": 8,
       "jounce_mm": 50.0,
       "jounce_rate": 0.0,
       "rebound_mm": 50.0,

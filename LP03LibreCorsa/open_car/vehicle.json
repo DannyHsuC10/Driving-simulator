@@ -1,21 +1,30 @@
 {
   "suspension_project": "suspension.json",
   "tire_file": "demo_tire.mf61",
-  "motor_envelope": "motor.csv",
+  "motor_envelope": "motor_speed_vs_torque.xlsx",
+  "track_file": "fsae_A_2025.csv",
+  "stl_directory": "stl",
   "tire_pressure_kpa": [55, 55, 55, 55],
   "static_camber_deg": [0, 0, 0, 0],
-  "yaw_inertia_kg_m2": 165,
-  "wheel_inertia_kg_m2": [0.65, 0.65, 0.65, 0.65],
-  "gear_ratio": 8,
-  "gear_efficiency": 0.9,
-  "dc_voltage": 300,
+  "yaw_inertia_kg_m2": 130,
+  "wheel_inertia_kg_m2": [0.45, 0.45, 0.45, 0.45],
+  "gear_ratio": 10.5,
+  "gear_efficiency": 0.98,
+  "dc_voltage": 600,
   "drive_scale": [0, 0, 1, 1],
-  "front_brake_bias": 0.65,
-  "max_pedal_force_n": 350,
+  "front_brake_bias": 0.8,
+  "max_pedal_force_n": 600,
+  "hydraulic_brake": {
+    "pedal_ratio": 4.0
+  },
   "aero": {
     "model": "quadratic",
     "enabled": true,
-    "reference_downforce_n": 140,
-    "reference_drag_n": 110
+    "coefficients": {
+      "rho": 1.225,
+      "area": 1.2,
+      "CL0": -4,
+      "CD0": 1.2
+    }
   }
 }
